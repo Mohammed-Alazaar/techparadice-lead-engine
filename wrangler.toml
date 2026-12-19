@@ -1,0 +1,25 @@
+name = "techparadice-lead-engine"
+main = "src/index.ts"
+compatibility_date = "2026-12-19"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[triggers]
+crons = ["0 6 * * *"]
+
+[[queues.producers]]
+binding = "LEAD_JOBS"
+queue = "techparadice-lead-jobs"
+
+[[queues.consumers]]
+queue = "techparadice-lead-jobs"
+max_batch_size = 10
+max_batch_timeout = 5
+max_retries = 3
+
+[vars]
+APP_ENV = "development"
