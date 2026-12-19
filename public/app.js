@@ -1,5 +1,6 @@
 const $ = (selector) => document.querySelector(selector);
 let token = sessionStorage.getItem('tp_lead_token') || '';
+let campaignPollTimer = null;
 const headers = () => ({ 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) });
 
 function toast(message) {
@@ -150,6 +151,20 @@ async function loadCampaigns() {
       <td><button class="text-btn" data-run="${escapeHtml(campaign.id)}">Run now ↗</button></td>
     </tr>`;
   }).join('')}</tbody></table>`;
+
+  const hasPendingRun = campaigns.some(campaign =>
+    ['queued', 'running', 'retrying'].includes(campaign.last_run_status)
+  );
+  clearTimeout(campaignPollTimer);
+  if (hasPendingRun && token) {
+    campaignPollTimer = setTimeout(async () => {
+      try {
+        await Promise.all([loadCampaigns(), loadLeads(), loadStats()]);
+      } catch (error) {
+        toast(error.message || 'Could not refresh discovery status.');
+      }
+    }, 6000);
+  }
 }
 
 async function refresh() {
