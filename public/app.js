@@ -54,11 +54,57 @@ $('#save-token').addEventListener('click', connect);
 $('#token-input').addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
 $('#campaign-form').addEventListener('submit', async e => {
   e.preventDefault();
-  const button = e.submitter; button.disabled = true; button.textContent = 'Queueing…';
-  const body = Object.fromEntries(new FormData(e.currentTarget).entries()); body.daily_limit = Number(body.daily_limit); body.category = body.category.toLowerCase().replace(/\s+/g, ' ').trim();
-  try { const result = await request('/campaigns', { method: 'POST', body: JSON.stringify(body) }); toast(`Campaign created. Discovery queued (${result.campaign.name}).`); e.currentTarget.reset(); await refresh(); }
-  catch (err) { toast(err.message); }
-  finally { button.disabled = false; button.innerHTML = 'Start discovery <span>↗</span>'; }
+
+  // Keep a stable reference: e.currentTarget is not reliable after an await.
+  const form = e.currentTarget;
+  if (form.dataset.submitting === 'true') return;
+
+  const button = e.submitter instanceof HTMLButtonElement
+    ? e.submitter
+    : form.querySelector('button[type="submit"]');
+  const originalButtonHtml = button?.innerHTML ?? '';
+
+  // Lock the form immediately so double-clicks and repeated submits cannot
+  // create duplicate campaigns while the request is in progress.
+  form.dataset.submitting = 'true';
+  if (button) {
+    button.disabled = true;
+    button.textContent = 'Queueing…';
+  }
+
+  try {
+    const body = Object.fromEntries(new FormData(form).entries());
+    body.daily_limit = Number(body.daily_limit);
+    body.category = body.category.toLowerCase().replace(/\s+/g, ' ').trim();
+
+    const result = await request('/campaigns', {
+      method: 'POST',
+      body: JSON.stringify(body)
+    });
+
+    // The API has confirmed creation and queueing. Reset the captured form
+    // and report success before attempting any separate dashboard refresh.
+    form.reset();
+    toast(`Campaign created. Discovery queued (${result.campaign?.name || body.name}).`);
+
+    try {
+      await refresh();
+    } catch (refreshError) {
+      const message = refreshError instanceof Error
+        ? refreshError.message
+        : 'Unknown refresh error';
+      toast(`Campaign created, but the dashboard could not refresh: ${message}`);
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Could not create campaign.';
+    toast(message);
+  } finally {
+    delete form.dataset.submitting;
+    if (button) {
+      button.disabled = false;
+      button.innerHTML = originalButtonHtml || 'Start discovery <span>↗</span>';
+    }
+  }
 });
 document.querySelectorAll('.nav').forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
 document.querySelectorAll('[data-go]').forEach(button => button.addEventListener('click', () => showView(button.dataset.go)));
