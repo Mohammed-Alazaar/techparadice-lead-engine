@@ -106,6 +106,17 @@ After deployment, open `https://YOUR_WORKER_DOMAIN/api/health`. A ready response
 
 The scheduled campaign runner runs daily at 06:00 UTC (09:00 in Türkiye during UTC+3). Cron times are UTC.
 
+### GitHub Actions deployment
+
+The repository includes `.github/workflows/validate-deploy.yml`. It runs tests and type checking on pushes to `main`; the deployment job runs only after validation succeeds.
+
+To enable automatic Cloudflare deployment, add these GitHub repository Actions secrets under Settings → Secrets and variables → Actions:
+
+- `CLOUDFLARE_API_TOKEN` — a token with permission to deploy Workers and manage the configured Queues.
+- `CLOUDFLARE_ACCOUNT_ID` — the account that owns this Worker.
+
+The workflow explicitly skips deployment when either secret is missing. These GitHub secrets do not replace the Worker runtime secrets: `ADMIN_TOKEN` and `SUPABASE_SECRET_KEY` must already exist under Cloudflare Worker Runtime variables and secrets.
+
 ## API
 
 All admin endpoints except `/api/health` require:
