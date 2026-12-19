@@ -468,8 +468,8 @@ async function handleDeadLetter(batch: MessageBatch<Job>, env: Env) {
     try {
       if (message.body.type === 'discover') {
         await updateCampaignRun(env, message.body.campaignId, {
-          last_run_status: 'failed',
-          last_run_error: `Discovery failed after all queue retries: ${errorMessage('The external search or database operation repeatedly failed.')}`
+          // Keep the most recent concrete error recorded during the retry cycle.
+          last_run_status: 'failed'
         });
       } else {
         await db(env, 'leads', {
