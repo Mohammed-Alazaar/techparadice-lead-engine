@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0d0d0d" />
+  <title>TechParadice Lead Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@300;600;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-tech">Tech</span><i></i><span class="brand-para">Paradice</span></a>
+      <div class="side-label">WORKSPACE</div>
+      <button class="nav active" data-view="overview">▦ <span>Overview</span></button>
+      <button class="nav" data-view="leads">◎ <span>Leads</span></button>
+      <button class="nav" data-view="campaigns">⌁ <span>Campaigns</span></button>
+      <div class="side-bottom"><span class="pulse"></span> Engine ready <small>v0.1.0</small></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><div><div class="eyebrow">TECHPARADICE / GROWTH</div><h1 id="page-title">Overview</h1></div><button id="settings-btn" class="outline-btn">Settings</button></header>
+      <section id="token-panel" class="panel token-panel">
+        <div><h2>Connect your workspace</h2><p>Enter the dashboard token configured as <code>ADMIN_TOKEN</code> in your Worker secrets.</p></div>
+        <div class="token-row"><input id="token-input" type="password" placeholder="Dashboard access token" autocomplete="off"><button id="save-token" class="primary-btn">Connect</button></div>
+      </section>
+      <section id="overview-view" class="view">
+        <div class="welcome"><div><div class="eyebrow">YOUR CLIENT PIPELINE</div><h2>Find the businesses<br>that need to be found.</h2><p>Discover businesses, identify digital gaps, and prioritize the right opportunities.</p></div><div class="welcome-mark">T<span>/</span>P</div></div>
+        <div class="metrics"><article class="metric"><span>Total leads</span><strong id="metric-total">—</strong><small>Businesses discovered</small></article><article class="metric"><span>Qualified</span><strong id="metric-qualified">—</strong><small>Score 30 and above</small></article><article class="metric"><span>High potential</span><strong id="metric-high">—</strong><small>Score 60 and above</small></article><article class="metric"><span>Active campaigns</span><strong id="metric-campaigns">—</strong><small>Currently running</small></article></div>
+        <div class="section-head"><div><div class="eyebrow">GET STARTED</div><h3>Launch a discovery campaign</h3></div></div>
+        <form id="campaign-form" class="panel form-grid">
+          <label>Campaign name<input name="name" required placeholder="Dubai restaurants – first batch"></label>
+          <label>Business category<select name="category" required><option value="restaurants">Restaurants</option><option value="cafes">Cafes</option><option value="clinics">Clinics</option><option value="healthcare">Healthcare</option><option value="real estate">Real Estate</option><option value="lawyers">Lawyers</option><option value="accountants">Accountants</option><option value="professional services">Professional Services</option></select></label>
+          <label>City<input name="city" required value="Dubai"></label>
+          <label>Country<input name="country" required value="United Arab Emirates"></label>
+          <label>Discovery limit per run<select name="daily_limit"><option value="10">10 businesses</option><option value="20">20 businesses</option><option value="25" selected>25 businesses</option><option value="50">50 businesses</option><option value="100">100 businesses</option></select></label>
+          <div class="form-action"><button class="primary-btn" type="submit">Start discovery <span>↗</span></button><small>Creates a campaign and queues discovery. No outreach is sent.</small></div>
+        </form>
+        <div class="section-head"><div><div class="eyebrow">RECENT OPPORTUNITIES</div><h3>Latest leads</h3></div><button class="text-btn" data-go="leads">View all →</button></div>
+        <div id="recent-leads" class="panel table-wrap"><div class="empty">Connect your workspace to load leads.</div></div>
+      </section>
+      <section id="leads-view" class="view hidden"><div class="section-head"><div><div class="eyebrow">PIPELINE</div><h3>All leads</h3></div><button id="refresh-leads" class="outline-btn">Refresh</button></div><div id="all-leads" class="panel table-wrap"><div class="empty">No leads loaded.</div></div></section>
+      <section id="campaigns-view" class="view hidden"><div class="section-head"><div><div class="eyebrow">AUTOMATION</div><h3>Discovery campaigns</h3></div><button id="refresh-campaigns" class="outline-btn">Refresh</button></div><div id="campaign-list" class="panel table-wrap"><div class="empty">No campaigns loaded.</div></div></section>
+      <div id="toast" class="toast" role="status"></div>
+      <footer>TechParadice Lead Engine <span>Business data © OpenStreetMap contributors · ODbL</span></footer>
+    </main>
+  </div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
