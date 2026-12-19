@@ -23,4 +23,5 @@ max_batch_timeout = 5
 max_retries = 3
 
 [vars]
+SUPABASE_URL = "https://aenzpantnluhwlfjhzwu.supabase.co"
 APP_ENV = "development"
