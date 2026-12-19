@@ -1,7 +1,7 @@
 name = "techparadice-lead-engine"
 keep_vars = true
 main = "src/index.ts"
-compatibility_date = "2026-12-19"
+compatibility_date = "2026-12-20"
 compatibility_flags = ["nodejs_compat"]
 
 [assets]
@@ -18,10 +18,17 @@ queue = "techparadice-lead-jobs"
 
 [[queues.consumers]]
 queue = "techparadice-lead-jobs"
+dead_letter_queue = "techparadice-lead-jobs-dlq"
 max_batch_size = 10
 max_batch_timeout = 5
 max_retries = 3
 
+[[queues.consumers]]
+queue = "techparadice-lead-jobs-dlq"
+max_batch_size = 10
+max_batch_timeout = 5
+max_retries = 2
+
 [vars]
 SUPABASE_URL = "https://aenzpantnluhwlfjhzwu.supabase.co"
-APP_ENV = "development"
+APP_ENV = "production"
