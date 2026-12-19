@@ -16,7 +16,12 @@ export function normalizeSocialProfile(value, platform) {
   if (!raw) return null;
   const host = platform === 'instagram' ? 'www.instagram.com' : 'www.facebook.com';
   try {
-    const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${host}/${raw.replace(/^@/, '')}`);
+    const normalized = /^https?:\/\//i.test(raw)
+      ? raw
+      : /^(www\.)?(instagram|facebook)\.com\//i.test(raw)
+        ? `https://${raw}`
+        : `https://${host}/${raw.replace(/^@/, '')}`;
+    const url = new URL(normalized);
     if (!['http:', 'https:'].includes(url.protocol)) return null;
     return url.toString().replace(/\/$/, '');
   } catch {
