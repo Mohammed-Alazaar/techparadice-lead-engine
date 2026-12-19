@@ -526,7 +526,6 @@ export default {
       } catch (error) {
         console.error('Queue job failed', {
           queue: batch.queue,
-          attempts: message.attempts,
           job: message.body.type,
           error: errorMessage(error)
         });
