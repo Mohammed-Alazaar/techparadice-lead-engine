@@ -1,28 +1,105 @@
 const $ = (selector) => document.querySelector(selector);
 let token = sessionStorage.getItem('tp_lead_token') || '';
 const headers = () => ({ 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) });
-function toast(message) { const el = $('#toast'); el.textContent = message; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 3200); }
+
+function toast(message) {
+  const el = $('#toast');
+  el.textContent = message;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4200);
+}
+
 async function request(path, options = {}) {
-  const response = await fetch(`/api${path}`, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    headers: { ...headers(), ...(options.headers || {}) }
+  });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  if (!response.ok) {
+    const details = Array.isArray(data.details) ? data.details.join(' ') : '';
+    throw new Error([data.error || `Request failed (${response.status})`, details].filter(Boolean).join(' '));
+  }
   return data;
 }
-function escapeHtml(value = '') { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function renderLeads(rows, target) {
-  if (!rows?.length) { target.innerHTML = '<div class="empty">No leads yet. Start a discovery campaign to find businesses.</div>'; return; }
-  target.innerHTML = `<table class="table"><thead><tr><th>BUSINESS</th><th>LOCATION</th><th>WEBSITE</th><th>SCORE</th><th>STATUS</th><th>ACTION</th></tr></thead><tbody>${rows.map(lead => `<tr><td><span class="business-name">${escapeHtml(lead.name)}</span><br><span class="muted">${escapeHtml(lead.category || '')}</span></td><td>${escapeHtml(lead.city || '')}, ${escapeHtml(lead.country || '')}</td><td>${lead.website ? `<a href="${escapeHtml(lead.website)}" target="_blank" rel="noopener" style="color:#aaa">Open ↗</a>` : '<span class="muted">No website</span>'}</td><td><span class="score">${Number(lead.lead_score || 0)}</span> <span class="tier ${escapeHtml(lead.lead_tier || 'low')}">${escapeHtml(lead.lead_tier || 'low')}</span></td><td>${escapeHtml(lead.status || 'new')}</td><td><button class="text-btn draft-btn" data-draft="${escapeHtml(lead.id)}">Draft ↗</button></td></tr>`).join('')}</tbody></table>`;
+
+function escapeHtml(value = '') {
+  return String(value).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
 }
+
+function externalLink(url, label) {
+  if (!url) return '';
+  return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:#aaa">${label}</a>`;
+}
+
+function renderLeads(rows, target) {
+  if (!rows?.length) {
+    target.innerHTML = '<div class="empty">No leads yet. Start a discovery campaign to find businesses.</div>';
+    return;
+  }
+
+  target.innerHTML = `<table class="table"><thead><tr>
+    <th>BUSINESS</th><th>LOCATION</th><th>ONLINE PRESENCE</th><th>SCORE</th><th>STATUS</th><th>ACTION</th>
+  </tr></thead><tbody>${rows.map(lead => {
+    const contacts = [
+      lead.phone ? escapeHtml(lead.phone) : '',
+      lead.email ? escapeHtml(lead.email) : ''
+    ].filter(Boolean).join(' · ');
+    const socials = [
+      externalLink(lead.instagram_url, 'Instagram ↗'),
+      externalLink(lead.facebook_url, 'Facebook ↗')
+    ].filter(Boolean).join(' · ');
+    const online = [
+      externalLink(lead.website, 'Website ↗'),
+      socials
+    ].filter(Boolean).join('<br>');
+    const location = [
+      `${escapeHtml(lead.city || '')}, ${escapeHtml(lead.country || '')}`,
+      externalLink(lead.maps_url, 'Google Maps ↗'),
+      lead.address ? escapeHtml(lead.address) : ''
+    ].filter(Boolean).join('<br>');
+    return `<tr>
+      <td><span class="business-name">${escapeHtml(lead.name)}</span><br><span class="muted">${escapeHtml(lead.category || '')}</span>${contacts ? `<br><span class="muted">${contacts}</span>` : ''}</td>
+      <td>${location}</td>
+      <td>${online || '<span class="muted">No website/social link mapped</span>'}</td>
+      <td><span class="score">${Number(lead.lead_score || 0)}</span> <span class="tier ${escapeHtml(lead.lead_tier || 'low')}">${escapeHtml(lead.lead_tier || 'low')}</span></td>
+      <td>${escapeHtml(lead.status || 'new')}${lead.analysis_error ? `<br><span style="color:#fca5a5;white-space:normal">${escapeHtml(lead.analysis_error)}</span>` : ''}</td>
+      <td><button class="text-btn draft-btn" data-draft="${escapeHtml(lead.id)}">Draft ↗</button></td>
+    </tr>`;
+  }).join('')}</tbody></table>`;
+}
+
 document.addEventListener('click', async (event) => {
-  const button = event.target.closest('[data-draft]');
-  if (!button) return;
-  button.disabled = true;
+  const runButton = event.target.closest('[data-run]');
+  if (runButton) {
+    const campaignId = runButton.dataset.run;
+    runButton.disabled = true;
+    runButton.textContent = 'Queueing…';
+    try {
+      await request(`/campaigns/${encodeURIComponent(campaignId)}/run`, { method: 'POST' });
+      toast('Discovery run queued. Refresh the campaign list to follow its status.');
+      await loadCampaigns();
+    } catch (error) {
+      toast(error.message || 'Could not queue discovery.');
+      runButton.disabled = false;
+      runButton.textContent = 'Run now ↗';
+    }
+    return;
+  }
+
+  const draftButton = event.target.closest('[data-draft]');
+  if (!draftButton) return;
+  draftButton.disabled = true;
   try {
-    const result = await request(`/leads/${button.dataset.draft}/draft`, { method: 'POST' });
+    const result = await request(`/leads/${encodeURIComponent(draftButton.dataset.draft)}/draft`, { method: 'POST' });
     await navigator.clipboard.writeText(result.draft);
     toast('Personalized outreach draft copied to clipboard. Review it before sending.');
-  } catch (error) { toast(error.message || 'Could not create draft.'); }
-  finally { button.disabled = false; }
+  } catch (error) {
+    toast(error.message || 'Could not create draft.');
+  } finally {
+    draftButton.disabled = false;
+  }
 });
 
 async function loadStats() {
@@ -32,40 +109,82 @@ async function loadStats() {
   $('#metric-high').textContent = stats.high_potential;
   $('#metric-campaigns').textContent = stats.active_campaigns;
 }
+
 async function loadLeads() {
   const leads = await request('/leads?limit=100');
   renderLeads(leads, $('#recent-leads'));
   renderLeads(leads, $('#all-leads'));
 }
+
+function runState(campaign) {
+  const status = campaign.last_run_status || 'pending';
+  if (status === 'completed') {
+    return `Completed · ${Number(campaign.last_discovered_count || 0)} leads`;
+  }
+  if (status === 'pending') return 'Not run yet';
+  return status.replaceAll('_', ' ');
+}
+
 async function loadCampaigns() {
   const campaigns = await request('/campaigns');
   const target = $('#campaign-list');
-  if (!campaigns.length) { target.innerHTML = '<div class="empty">No campaigns yet. Create your first discovery campaign.</div>'; return; }
-  target.innerHTML = `<table class="table"><thead><tr><th>CAMPAIGN</th><th>LOCATION</th><th>CATEGORY</th><th>LIMIT</th><th>STATUS</th><th>LAST RUN</th></tr></thead><tbody>${campaigns.map(c => `<tr><td class="business-name">${escapeHtml(c.name)}</td><td>${escapeHtml(c.city)}, ${escapeHtml(c.country)}</td><td>${escapeHtml(c.category)}</td><td>${c.daily_limit}</td><td><span class="tier high">${escapeHtml(c.status)}</span></td><td>${c.last_run_at ? new Date(c.last_run_at).toLocaleString() : 'Not run yet'}</td></tr>`).join('')}</tbody></table>`;
+  if (!campaigns.length) {
+    target.innerHTML = '<div class="empty">No campaigns yet. Create your first discovery campaign.</div>';
+    return;
+  }
+
+  target.innerHTML = `<table class="table"><thead><tr>
+    <th>CAMPAIGN</th><th>LOCATION</th><th>CATEGORY</th><th>LIMIT</th><th>STATUS</th><th>LAST RUN</th><th>ERROR</th><th>ACTION</th>
+  </tr></thead><tbody>${campaigns.map(campaign => {
+    const lastRun = campaign.last_run_at
+      ? new Date(campaign.last_run_at).toLocaleString()
+      : runState(campaign);
+    return `<tr>
+      <td class="business-name">${escapeHtml(campaign.name)}</td>
+      <td>${escapeHtml(campaign.city)}, ${escapeHtml(campaign.country)}</td>
+      <td>${escapeHtml(campaign.category)}</td>
+      <td>${Number(campaign.daily_limit || 0)}</td>
+      <td><span class="tier high">${escapeHtml(campaign.status)}</span></td>
+      <td>${escapeHtml(lastRun)}<br><span class="muted">${escapeHtml(runState(campaign))}</span></td>
+      <td style="white-space:normal;max-width:260px;color:#fca5a5">${escapeHtml(campaign.last_run_error || '')}</td>
+      <td><button class="text-btn" data-run="${escapeHtml(campaign.id)}">Run now ↗</button></td>
+    </tr>`;
+  }).join('')}</tbody></table>`;
 }
-async function refresh() { await Promise.all([loadStats(), loadLeads(), loadCampaigns()]); }
+
+async function refresh() {
+  await Promise.all([loadStats(), loadLeads(), loadCampaigns()]);
+}
+
 function connect() {
   token = $('#token-input').value.trim();
   if (!token) return toast('Enter your dashboard token first.');
   sessionStorage.setItem('tp_lead_token', token);
-  refresh().then(() => { $('#token-panel').classList.add('hidden'); toast('Workspace connected.'); }).catch(err => { sessionStorage.removeItem('tp_lead_token'); token = ''; toast(err.message); });
+  refresh().then(() => {
+    $('#token-panel').classList.add('hidden');
+    toast('Workspace connected.');
+  }).catch(error => {
+    sessionStorage.removeItem('tp_lead_token');
+    token = '';
+    toast(error.message);
+  });
 }
-$('#save-token').addEventListener('click', connect);
-$('#token-input').addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
-$('#campaign-form').addEventListener('submit', async e => {
-  e.preventDefault();
 
-  // Keep a stable reference: e.currentTarget is not reliable after an await.
-  const form = e.currentTarget;
+$('#save-token').addEventListener('click', connect);
+$('#token-input').addEventListener('keydown', event => {
+  if (event.key === 'Enter') connect();
+});
+
+$('#campaign-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
   if (form.dataset.submitting === 'true') return;
 
-  const button = e.submitter instanceof HTMLButtonElement
-    ? e.submitter
+  const button = event.submitter instanceof HTMLButtonElement
+    ? event.submitter
     : form.querySelector('button[type="submit"]');
   const originalButtonHtml = button?.innerHTML ?? '';
 
-  // Lock the form immediately so double-clicks and repeated submits cannot
-  // create duplicate campaigns while the request is in progress.
   form.dataset.submitting = 'true';
   if (button) {
     button.disabled = true;
@@ -82,22 +201,16 @@ $('#campaign-form').addEventListener('submit', async e => {
       body: JSON.stringify(body)
     });
 
-    // The API has confirmed creation and queueing. Reset the captured form
-    // and report success before attempting any separate dashboard refresh.
     form.reset();
-    toast(`Campaign created. Discovery queued (${result.campaign?.name || body.name}).`);
+    toast(`Campaign created and queued: ${result.campaign?.name || body.name}.`);
 
     try {
       await refresh();
     } catch (refreshError) {
-      const message = refreshError instanceof Error
-        ? refreshError.message
-        : 'Unknown refresh error';
-      toast(`Campaign created, but the dashboard could not refresh: ${message}`);
+      toast(`Campaign created, but dashboard refresh failed: ${refreshError.message || 'Unknown error'}`);
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Could not create campaign.';
-    toast(message);
+    toast(error.message || 'Could not create campaign.');
   } finally {
     delete form.dataset.submitting;
     if (button) {
@@ -106,16 +219,41 @@ $('#campaign-form').addEventListener('submit', async e => {
     }
   }
 });
-document.querySelectorAll('.nav').forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
-document.querySelectorAll('[data-go]').forEach(button => button.addEventListener('click', () => showView(button.dataset.go)));
+
+document.querySelectorAll('.nav').forEach(button =>
+  button.addEventListener('click', () => showView(button.dataset.view))
+);
+document.querySelectorAll('[data-go]').forEach(button =>
+  button.addEventListener('click', () => showView(button.dataset.go))
+);
+
 function showView(name) {
-  document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
-  $(`#${name}-view`).classList.remove('hidden');
-  document.querySelectorAll('.nav').forEach(n => n.classList.toggle('active', n.dataset.view === name));
+  document.querySelectorAll('.view').forEach(view => view.classList.add('hidden'));
+  const target = `#${name}-view`;
+  $(target)?.classList.remove('hidden');
+  document.querySelectorAll('.nav').forEach(nav =>
+    nav.classList.toggle('active', nav.dataset.view === name)
+  );
   $('#page-title').textContent = name[0].toUpperCase() + name.slice(1);
-  if (token) (name === 'campaigns' ? loadCampaigns() : name === 'leads' ? loadLeads() : refresh()).catch(err => toast(err.message));
+  if (token) {
+    (name === 'campaigns' ? loadCampaigns() : name === 'leads' ? loadLeads() : refresh())
+      .catch(error => toast(error.message));
+  }
 }
-$('#refresh-leads').addEventListener('click', () => loadLeads().then(() => toast('Leads refreshed.')).catch(e => toast(e.message)));
-$('#refresh-campaigns').addEventListener('click', () => loadCampaigns().then(() => toast('Campaigns refreshed.')).catch(e => toast(e.message)));
-$('#settings-btn').addEventListener('click', () => { $('#token-panel').classList.remove('hidden'); $('#token-input').value = ''; $('#token-input').focus(); });
-if (token) { $('#token-input').value = token; connect(); }
+
+$('#refresh-leads').addEventListener('click', () =>
+  loadLeads().then(() => toast('Leads refreshed.')).catch(error => toast(error.message))
+);
+$('#refresh-campaigns').addEventListener('click', () =>
+  loadCampaigns().then(() => toast('Campaigns refreshed.')).catch(error => toast(error.message))
+);
+$('#settings-btn').addEventListener('click', () => {
+  $('#token-panel').classList.remove('hidden');
+  $('#token-input').value = '';
+  $('#token-input').focus();
+});
+
+if (token) {
+  $('#token-input').value = token;
+  connect();
+}
